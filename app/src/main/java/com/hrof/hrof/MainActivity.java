@@ -718,21 +718,27 @@ public class MainActivity extends Activity {
                 return;
             }
             byteVal(1);
-            List> pl = (d.get("allPlates") instanceof List<?> l)
-                    ? (List>) l : List.of();
+            Object rawPlates = d.get("allPlates");
+            List> pl = (rawPlates instanceof List<?>)
+                    ? (List>) rawPlates
+                    : Collections.emptyList();
             i32(pl.size());
             for (Map<String, Object> pMap : pl) {
                 byteVal(4);
                 i32(toInt(pMap.get("plateId")));
                 i32(toInt(pMap.get("frontCarId")));
                 i32(toInt(pMap.get("rearCarId")));
-                List> vs = (pMap.get("vinyls") instanceof List<?> vl)
-                        ? (List>) vl : List.of();
+                Object rawVinyls = pMap.get("vinyls");
+                List> vs = (rawVinyls instanceof List<?>)
+                        ? (List>) rawVinyls
+                        : Collections.emptyList();
                 i32(vs.size());
                 for (Map<String, Object> vMap : vs) {
                     byteVal(4);
-                    List> vecs = (vMap.get("vectors") instanceof List<?> vecl)
-                            ? (List>) vecl : List.of();
+                    Object rawVecs = vMap.get("vectors");
+                    List> vecs = (rawVecs instanceof List<?>)
+                            ? (List>) rawVecs
+                            : Collections.emptyList();
                     i32(vecs.size());
                     for (Map<String, Object> vv : vecs) {
                         ByteBuffer bb = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN);
@@ -1048,7 +1054,9 @@ public class MainActivity extends Activity {
             return w.build();
         }
         if (fid == 9) {
-            List> fr = (val instanceof List<?> l) ? (List>) l : List.of();
+            List> fr = (val instanceof List<?>)
+                    ? (List>) val
+                    : Collections.emptyList();
             w.i32(fr.size());
             for (Map<String, Object> f : fr) {
                 Map<String, Object> fm = f == null ? Map.of() : f;
