@@ -508,16 +508,16 @@ public class MainActivity extends Activity {
     }
 
     // ==================== دوال التحويل الآمنة للمجموعات ====================
-    @SuppressWarnings("unchecked")
-    private static List> asMapList(Object raw) {
-        if (!(raw instanceof List<?>)) {
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static List asMapList(Object raw) {
+        if (!(raw instanceof List)) {
             return Collections.emptyList();
         }
-        List<?> src = (List<?>) raw;
-        List> out = new ArrayList<>(src.size());
+        List src = (List) raw;
+        List out = new ArrayList(src.size());
         for (Object item : src) {
-            if (item instanceof Map<?, ?>) {
-                out.add((Map<String, Object>) item);
+            if (item instanceof Map) {
+                out.add(item);
             }
         }
         return out;
@@ -734,26 +734,30 @@ public class MainActivity extends Activity {
             i32(g instanceof Number n ? n.intValue() : 0);
         }
 
+        @SuppressWarnings("rawtypes")
         public void plates(Map<String, Object> d) {
             if (d == null || d.isEmpty()) {
                 byteVal(0);
                 return;
             }
             byteVal(1);
-            List> pl = asMapList(d.get("allPlates"));
+            List pl = asMapList(d.get("allPlates"));
             i32(pl.size());
-            for (Map<String, Object> pMap : pl) {
+            for (Object pObj : pl) {
+                Map pMap = (Map) pObj;
                 byteVal(4);
                 i32(toInt(pMap.get("plateId")));
                 i32(toInt(pMap.get("frontCarId")));
                 i32(toInt(pMap.get("rearCarId")));
-                List> vs = asMapList(pMap.get("vinyls"));
+                List vs = asMapList(pMap.get("vinyls"));
                 i32(vs.size());
-                for (Map<String, Object> vMap : vs) {
+                for (Object vObj : vs) {
+                    Map vMap = (Map) vObj;
                     byteVal(4);
-                    List> vecs = asMapList(vMap.get("vectors"));
+                    List vecs = asMapList(vMap.get("vectors"));
                     i32(vecs.size());
-                    for (Map<String, Object> vv : vecs) {
+                    for (Object vecObj : vecs) {
+                        Map vv = (Map) vecObj;
                         ByteBuffer bb = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN);
                         bb.putFloat((float) toDouble(vv.get("x")));
                         bb.putFloat((float) toDouble(vv.get("y")));
@@ -1055,6 +1059,7 @@ public class MainActivity extends Activity {
         return !Objects.equals(a, b);
     }
 
+    @SuppressWarnings("rawtypes")
     public static byte[] pf(int fid, Object val) {
         W w = new W();
         if (fid == 1 || fid == 3 || fid == 5) {
@@ -1066,10 +1071,10 @@ public class MainActivity extends Activity {
             return w.build();
         }
         if (fid == 9) {
-            List> fr = asMapList(val);
+            List fr = asMapList(val);
             w.i32(fr.size());
-            for (Map<String, Object> f : fr) {
-                Map<String, Object> fm = f == null ? Map.of() : f;
+            for (Object fObj : fr) {
+                Map fm = (fObj instanceof Map) ? (Map) fObj : Collections.emptyMap();
                 w.byteVal(3);
                 w.string(fm.getOrDefault("id", ""));
                 w.string(fm.getOrDefault("Name", ""));
