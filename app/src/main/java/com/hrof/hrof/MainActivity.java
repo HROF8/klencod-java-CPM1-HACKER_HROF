@@ -715,8 +715,11 @@ public class MainActivity extends Activity {
             p.add(new byte[]{(byte) (v & 0xFF)});
         }
 
-        public void i32(long v) {
-            p.add(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt((int) v).array());
+        // ✅ إصلاح: i32(int) بدلاً من i32(long) — يحل أخطاء السطور 774/844/1152
+        // السبب: مرجع الطريقة this::i32 مع ItemConsumer<Integer> يفشل مع (long)
+        //        لأن Integer → long يتطلب unboxing + widening، بينما Integer → int يتطلب unboxing فقط.
+        public void i32(int v) {
+            p.add(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array());
         }
 
         public void f32(double v) {
@@ -1290,10 +1293,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ✅ إصلاح: استخدام names() بدلاً من keySet() — يحل خطأ السطر 1296
+    // السبب: نسخة org.json في بيئة البناء لا تحتوي على keySet() (أُضيفت في API 19)
     public static Map<String, Object> jsonToMap(JSONObject obj) {
         Map<String, Object> map = new LinkedHashMap<>();
         if (obj == null) return map;
-        for (String key : obj.keySet()) {
+        JSONArray names = obj.names();
+        if (names == null) return map;
+        for (int i = 0; i < names.length(); i++) {
+            String key = names.optString(i);
             Object val = obj.opt(key);
             if (val == JSONObject.NULL) map.put(key, null);
             else if (val instanceof JSONObject) map.put(key, jsonToMap((JSONObject) val));
