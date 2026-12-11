@@ -1,4 +1,4 @@
-package cpm.bot.abbas;
+package com.hrof.hrof;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -22,12 +22,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -129,7 +127,6 @@ public class MainActivity extends Activity {
     private static final Set<Integer> IL = Set.of(6, 7, 8, 12, 13, 14, 15, 16, 18, 46, 48);
     private static final Set<Integer> FLL = Set.of(10, 11);
 
-    // عناصر الواجهة
     private LinearLayout rootContainer;
     private TextView statusBanner;
     private String pendingEmail = "";
@@ -237,13 +234,13 @@ public class MainActivity extends Activity {
         return et;
     }
 
-    // ==================== الخطوة 1: شاشة إدخال البريد الإلكتروني ====================
+    // ==================== الخطوة 1: شاشة البريد الإلكتروني ====================
     private void showEmailScreen() {
         _MAIN.post(() -> {
             rootContainer.removeAllViews();
             pendingEmail = "";
 
-            rootContainer.addView(makeTitle("CPM • تسجيل الدخول (1/2)"));
+            rootContainer.addView(makeTitle("CPM1 • تسجيل الدخول (1/2)"));
 
             TextView desc = new TextView(this);
             desc.setText("أدخل البريد الإلكتروني لحساب اللعبة ثم اضغط التالي:");
@@ -252,7 +249,7 @@ public class MainActivity extends Activity {
             desc.setGravity(Gravity.CENTER);
             rootContainer.addView(desc);
 
-            EditText emailInput = makeInput("البريد الإلكتروني (example@mail.com)",
+            EditText emailInput = makeInput("البريد الإلكتروني",
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
             rootContainer.addView(emailInput);
 
@@ -274,12 +271,12 @@ public class MainActivity extends Activity {
         });
     }
 
-    // ==================== الخطوة 2: شاشة إدخال كلمة السر ====================
+    // ==================== الخطوة 2: شاشة كلمة السر ====================
     private void showPasswordScreen() {
         _MAIN.post(() -> {
             rootContainer.removeAllViews();
 
-            rootContainer.addView(makeTitle("CPM • تسجيل الدخول (2/2)"));
+            rootContainer.addView(makeTitle("CPM1 • تسجيل الدخول (2/2)"));
 
             TextView mailLbl = new TextView(this);
             mailLbl.setText("البريد: " + pendingEmail);
@@ -355,7 +352,6 @@ public class MainActivity extends Activity {
             statusBanner.setPadding(20, 18, 20, 18);
             rootContainer.addView(statusBanner);
 
-            // أزرار التفعيلات السريعة
             rootContainer.addView(makeButton("💰 فلوس 50M", "#0284C7",
                     v -> runAction("إضافة 50,000,000 $", () -> meng.gm(ACTIVE_USER_ID, CM))));
 
@@ -404,6 +400,9 @@ public class MainActivity extends Activity {
                     v -> promptText("تغيير الاسم", "أدخل الاسم الجديد:",
                             txt -> runAction("تغيير الاسم", () -> meng.sn(ACTIVE_USER_ID, txt)))));
 
+            rootContainer.addView(makeButton("🎨 اسم قوس قزح", "#334155",
+                    v -> runAction("تفعيل اسم قوس قزح", () -> meng.rainbowName(ACTIVE_USER_ID))));
+
             rootContainer.addView(makeButton("🆔 تغيير الآيدي", "#334155",
                     v -> promptText("تغيير الآيدي", "أدخل الآيدي الجديد (localID):",
                             txt -> runAction("تغيير الآيدي", () -> meng.sid(ACTIVE_USER_ID, txt)))));
@@ -437,7 +436,6 @@ public class MainActivity extends Activity {
                         });
                     }));
 
-            // زر خروج من الحساب
             rootContainer.addView(makeButton("🚪 خروج من الحساب", "#DC2626", v -> {
                 meng.lo(ACTIVE_USER_ID);
                 toast("تم تسجيل الخروج من الحساب");
@@ -1540,6 +1538,25 @@ public class MainActivity extends Activity {
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
             if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
             data.put("Name", n);
+            return commit(uid, data, Set.of("Name"));
+        }
+
+        public Map<String, Object> rainbowName(long uid) {
+            pull(uid, true);
+            Map<String, Object> i = info(uid);
+            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            Map<String, Object> data = deepCopyMap(gp(uid, mail));
+            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            String plain = Pattern.compile("</?color(?:=[^>]*)?>", Pattern.CASE_INSENSITIVE)
+                    .matcher(String.valueOf(data.get("Name"))).replaceAll("");
+            if (plain.isEmpty()) return Map.of("ok", false, "err", "empty_name");
+            String[] palette = {"#FF0000", "#FF7F00", "#FFFF00", "#00FF00", "#00BFFF", "#0000FF", "#8B00FF"};
+            StringBuilder sb = new StringBuilder();
+            for (int n = 0; n < plain.length(); n++) {
+                sb.append("<color=").append(palette[n % palette.length]).append(">")
+                        .append(plain.charAt(n)).append("</color>");
+            }
+            data.put("Name", sb.toString());
             return commit(uid, data, Set.of("Name"));
         }
 
