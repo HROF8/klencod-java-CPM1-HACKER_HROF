@@ -1,4 +1,4 @@
-package com.hrof.hrof;
+package com.hroof.hrof;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -95,9 +95,27 @@ public class MainActivity extends Activity {
 
     public static final ME meng = new ME();
 
-    private record FieldSpec(int fid, String key) {}
+    private static final class FieldSpec {
+        final int fid;
+        final String key;
 
-    private static final List<FieldSpec> FLDS = List.of(
+        FieldSpec(int fid, String key) {
+            this.fid = fid;
+            this.key = key;
+        }
+    }
+
+    private static final class PickedField {
+        final int fid;
+        final byte[] blob;
+
+        PickedField(int fid, byte[] blob) {
+            this.fid = fid;
+            this.blob = blob;
+        }
+    }
+
+    private static final List<FieldSpec> FLDS = Collections.unmodifiableList(Arrays.asList(
             new FieldSpec(1, "localID"),
             new FieldSpec(2, "money"),
             new FieldSpec(3, "Name"),
@@ -122,10 +140,14 @@ public class MainActivity extends Activity {
             new FieldSpec(45, "flags"),
             new FieldSpec(46, "animations"),
             new FieldSpec(48, "wheels")
-    );
+    ));
 
-    private static final Set<Integer> IL = Set.of(6, 7, 8, 12, 13, 14, 15, 16, 18, 46, 48);
-    private static final Set<Integer> FLL = Set.of(10, 11);
+    private static final Set<Integer> IL = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(6, 7, 8, 12, 13, 14, 15, 16, 18, 46, 48))
+    );
+    private static final Set<Integer> FLL = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(10, 11))
+    );
 
     private LinearLayout rootContainer;
     private TextView statusBanner;
@@ -310,8 +332,8 @@ public class MainActivity extends Activity {
                                 String.valueOf(res.get("token")),
                                 pendingEmail,
                                 pwd,
-                                String.valueOf(res.getOrDefault("refresh", "")),
-                                String.valueOf(res.getOrDefault("fuid", ""))
+                                strOrDefault(res, "refresh", ""),
+                                strOrDefault(res, "fuid", "")
                         );
                         meng.pull(ACTIVE_USER_ID, true);
                         showFeaturesScreen();
@@ -331,7 +353,7 @@ public class MainActivity extends Activity {
             rootContainer.removeAllViews();
 
             Map<String, Object> info = meng.info(ACTIVE_USER_ID);
-            String mailStr = info != null ? String.valueOf(info.getOrDefault("mail", "")) : "";
+            String mailStr = info != null ? strOrDefault(info, "mail", "") : "";
 
             rootContainer.addView(makeTitle("تفعيلات الحساب"));
 
@@ -443,19 +465,28 @@ public class MainActivity extends Activity {
         });
     }
 
-    @FunctionalInterface
     private interface ServiceOp {
         Map<String, Object> call();
     }
 
-    @FunctionalInterface
     private interface TextCallback {
         void onSubmit(String value);
     }
 
-    @FunctionalInterface
     private interface NumberCallback {
         void onSubmit(long value);
+    }
+
+    private interface ByteConsumer {
+        void accept(int value);
+    }
+
+    private interface ItemConsumer<T> {
+        void accept(T item);
+    }
+
+    private interface ItemSupplier<T> {
+        T get();
     }
 
     private void runAction(String title, ServiceOp op) {
@@ -508,6 +539,11 @@ public class MainActivity extends Activity {
     }
 
     // ==================== دوال التحويل الآمنة للمجموعات ====================
+    private static String strOrDefault(Map<String, Object> map, String key, String def) {
+        if (map == null || !map.containsKey(key) || map.get(key) == null) return def;
+        return String.valueOf(map.get(key));
+    }
+
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static List asMapList(Object raw) {
         if (!(raw instanceof List)) {
@@ -529,6 +565,13 @@ public class MainActivity extends Activity {
             return (Map<String, Object>) raw;
         }
         return Collections.emptyMap();
+    }
+
+    private static List<?> asList(Object raw) {
+        if (raw instanceof List<?>) {
+            return (List<?>) raw;
+        }
+        return Collections.emptyList();
     }
 
     // ==================== دوال التشفير وفك الضغط والتمثيل الثنائي ====================
@@ -611,8 +654,9 @@ public class MainActivity extends Activity {
             return baos.toByteArray();
         } catch (Exception ignored) {
         }
-        for (boolean nowrap : new boolean[]{false, true}) {
-            Inflater inf = new Inflater(nowrap);
+        boolean[] modes = new boolean[]{false, true};
+        for (int idx = 0; idx < modes.length; idx++) {
+            Inflater inf = new Inflater(modes[idx]);
             try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
                 inf.setInput(d);
                 byte[] buf = new byte[4096];
@@ -696,7 +740,7 @@ public class MainActivity extends Activity {
             p.add(bb.array());
         }
 
-        public <T> void array(List<T> l, java.util.function.Consumer<T> fn) {
+        public <T> void array(List<T> l, ItemConsumer<T> fn) {
             if (l == null) {
                 i32(-1);
                 return;
@@ -713,25 +757,28 @@ public class MainActivity extends Activity {
                 return;
             }
             byteVal(13);
-            List<String> keys = List.of(
+            List<String> keys = Arrays.asList(
                     "hair", "face", "beard", "cap", "mask", "top",
                     "gloves", "bag", "pants", "shoes", "glasses", "SelectedEquipments"
             );
             for (String k : keys) {
                 Object rawList = d.get(k);
                 List<Integer> ints = new ArrayList<>();
-                if (rawList instanceof List<?> rl) {
-                    for (Object o : rl) {
-                        if (o instanceof Number n) ints.add(n.intValue());
-                        else if (o != null) {
-                            try { ints.add(Integer.parseInt(o.toString())); } catch (Exception ignored) {}
-                        }
+                for (Object o : asList(rawList)) {
+                    if (o instanceof Number) ints.add(((Number) o).intValue());
+                    else if (o != null) {
+                        try { ints.add(Integer.parseInt(o.toString())); } catch (Exception ignored) {}
                     }
                 }
-                array(ints, this::i32);
+                array(ints, new ItemConsumer<Integer>() {
+                    @Override
+                    public void accept(Integer item) {
+                        i32(item);
+                    }
+                });
             }
             Object g = d.get("Gender");
-            i32(g instanceof Number n ? n.intValue() : 0);
+            i32(g instanceof Number ? ((Number) g).intValue() : 0);
         }
 
         @SuppressWarnings("rawtypes")
@@ -743,21 +790,21 @@ public class MainActivity extends Activity {
             byteVal(1);
             List pl = asMapList(d.get("allPlates"));
             i32(pl.size());
-            for (Object pObj : pl) {
-                Map pMap = (Map) pObj;
+            for (int i = 0; i < pl.size(); i++) {
+                Map pMap = (Map) pl.get(i);
                 byteVal(4);
                 i32(toInt(pMap.get("plateId")));
                 i32(toInt(pMap.get("frontCarId")));
                 i32(toInt(pMap.get("rearCarId")));
                 List vs = asMapList(pMap.get("vinyls"));
                 i32(vs.size());
-                for (Object vObj : vs) {
-                    Map vMap = (Map) vObj;
+                for (int j = 0; j < vs.size(); j++) {
+                    Map vMap = (Map) vs.get(j);
                     byteVal(4);
                     List vecs = asMapList(vMap.get("vectors"));
                     i32(vecs.size());
-                    for (Object vecObj : vecs) {
-                        Map vv = (Map) vecObj;
+                    for (int k = 0; k < vecs.size(); k++) {
+                        Map vv = (Map) vecs.get(k);
                         ByteBuffer bb = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN);
                         bb.putFloat((float) toDouble(vv.get("x")));
                         bb.putFloat((float) toDouble(vv.get("y")));
@@ -765,18 +812,29 @@ public class MainActivity extends Activity {
                         this.p.add(bb.array());
                     }
                     List<String> strV = new ArrayList<>();
-                    if (vMap.get("v") instanceof List<?> svl) {
-                        for (Object o : svl) strV.add(o == null ? "" : String.valueOf(o));
+                    for (Object o : asList(vMap.get("v"))) {
+                        strV.add(o == null ? "" : String.valueOf(o));
                     }
-                    array(strV, this::string);
+                    array(strV, new ItemConsumer<String>() {
+                        @Override
+                        public void accept(String item) {
+                            string(item);
+                        }
+                    });
 
                     List<Double> flList = new ArrayList<>();
-                    if (vMap.get("floats") instanceof List<?> fll) {
-                        for (Object o : fll) flList.add(toDouble(o));
+                    for (Object o : asList(vMap.get("floats"))) {
+                        flList.add(toDouble(o));
                     }
-                    array(flList, this::f32);
+                    array(flList, new ItemConsumer<Double>() {
+                        @Override
+                        public void accept(Double item) {
+                            f32(item);
+                        }
+                    });
 
-                    string(vMap.getOrDefault("text", ""));
+                    Object txtObj = vMap.get("text");
+                    string(txtObj == null ? "" : txtObj);
                 }
             }
         }
@@ -788,16 +846,26 @@ public class MainActivity extends Activity {
             }
             byteVal(2);
             List<String> ids = new ArrayList<>();
-            if (d.get("carGeneratedIDs") instanceof List<?> l1) {
-                for (Object o : l1) ids.add(o == null ? "" : String.valueOf(o));
+            for (Object o : asList(d.get("carGeneratedIDs"))) {
+                ids.add(o == null ? "" : String.valueOf(o));
             }
-            array(ids, this::string);
+            array(ids, new ItemConsumer<String>() {
+                @Override
+                public void accept(String item) {
+                    string(item);
+                }
+            });
 
             List<Integer> st = new ArrayList<>();
-            if (d.get("carStatus") instanceof List<?> l2) {
-                for (Object o : l2) st.add(toInt(o));
+            for (Object o : asList(d.get("carStatus"))) {
+                st.add(toInt(o));
             }
-            array(st, this::i32);
+            array(st, new ItemConsumer<Integer>() {
+                @Override
+                public void accept(Integer item) {
+                    i32(item);
+                }
+            });
         }
 
         public byte[] build() {
@@ -858,7 +926,7 @@ public class MainActivity extends Activity {
             return x.replace("\0", "").trim();
         }
 
-        public <T> List<T> array(java.util.function.Supplier<T> fn) {
+        public <T> List<T> array(ItemSupplier<T> fn) {
             int n = i32();
             if (n <= 0 || n > 1_000_000) return new ArrayList<>();
             List<T> out = new ArrayList<>();
@@ -884,76 +952,118 @@ public class MainActivity extends Activity {
         public Map<String, Object> equip() {
             if (byteVal() == 0) return null;
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("hair", array(this::i32));
-            m.put("face", array(this::i32));
-            m.put("beard", array(this::i32));
-            m.put("cap", array(this::i32));
-            m.put("mask", array(this::i32));
-            m.put("top", array(this::i32));
-            m.put("gloves", array(this::i32));
-            m.put("bag", array(this::i32));
-            m.put("pants", array(this::i32));
-            m.put("shoes", array(this::i32));
-            m.put("glasses", array(this::i32));
-            m.put("SelectedEquipments", array(this::i32));
+            ItemSupplier<Integer> intSup = new ItemSupplier<Integer>() {
+                @Override
+                public Integer get() {
+                    return i32();
+                }
+            };
+            m.put("hair", array(intSup));
+            m.put("face", array(intSup));
+            m.put("beard", array(intSup));
+            m.put("cap", array(intSup));
+            m.put("mask", array(intSup));
+            m.put("top", array(intSup));
+            m.put("gloves", array(intSup));
+            m.put("bag", array(intSup));
+            m.put("pants", array(intSup));
+            m.put("shoes", array(intSup));
+            m.put("glasses", array(intSup));
+            m.put("SelectedEquipments", array(intSup));
             m.put("Gender", i32());
             return m;
         }
     }
 
     public static Map<String, Object> rp(byte[] raw) {
-        R r = new R(raw);
+        final R r = new R(raw);
         if (r.byteVal() == 0) return null;
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("Name", r.string());
         p.put("money", r.i32());
         p.put("coin", r.i32());
         p.put("localID", r.string());
-        p.put("boughtFsos", r.array(r::i32));
-
-        p.put("FriendsID", r.array(() -> {
-            r.byteVal();
-            Map<String, Object> fr = new LinkedHashMap<>();
-            fr.put("id", r.string());
-            fr.put("Name", r.string());
-            fr.put("accountID", r.string());
-            return fr;
+        p.put("boughtFsos", r.array(new ItemSupplier<Integer>() {
+            @Override
+            public Integer get() {
+                return r.i32();
+            }
         }));
-        p.put("LevelsDoneTime", r.array(r::f32));
-        p.put("floats", r.array(r::f32));
-        p.put("integers", r.array(r::i32));
-        p.put("fcar", r.array(r::i32));
-        p.put("favouriteWheels", r.array(r::i32));
-        p.put("favouriteVinyls", r.array(r::i32));
-        p.put("favouriteEmojis", r.array(r::i32));
+
+        p.put("FriendsID", r.array(new ItemSupplier>() {
+            @Override
+            public Map<String, Object> get() {
+                r.byteVal();
+                Map<String, Object> fr = new LinkedHashMap<>();
+                fr.put("id", r.string());
+                fr.put("Name", r.string());
+                fr.put("accountID", r.string());
+                return fr;
+            }
+        }));
+        ItemSupplier<Float> floatSup = new ItemSupplier<Float>() {
+            @Override
+            public Float get() {
+                return r.f32();
+            }
+        };
+        ItemSupplier<Integer> intSup = new ItemSupplier<Integer>() {
+            @Override
+            public Integer get() {
+                return r.i32();
+            }
+        };
+        ItemSupplier<String> strSup = new ItemSupplier<String>() {
+            @Override
+            public String get() {
+                return r.string();
+            }
+        };
+
+        p.put("LevelsDoneTime", r.array(floatSup));
+        p.put("floats", r.array(floatSup));
+        p.put("integers", r.array(intSup));
+        p.put("fcar", r.array(intSup));
+        p.put("favouriteWheels", r.array(intSup));
+        p.put("favouriteVinyls", r.array(intSup));
+        p.put("favouriteEmojis", r.array(intSup));
         p.put("personEquipmentsMale", r.equip());
         p.put("personEquipmentsFemale", r.equip());
 
         if (r.byteVal() == 0) {
             p.put("platesData", null);
         } else {
-            List> allPlates = r.array(() -> {
-                r.byteVal();
-                Map<String, Object> pl = new LinkedHashMap<>();
-                pl.put("plateId", r.i32());
-                pl.put("frontCarId", r.i32());
-                pl.put("rearCarId", r.i32());
-                pl.put("vinyls", r.array(() -> {
+            List> allPlates = r.array(new ItemSupplier>() {
+                @Override
+                public Map<String, Object> get() {
                     r.byteVal();
-                    Map<String, Object> vl = new LinkedHashMap<>();
-                    vl.put("vectors", r.array(() -> {
-                        Map<String, Object> vc = new LinkedHashMap<>();
-                        vc.put("x", r.f32());
-                        vc.put("y", r.f32());
-                        vc.put("z", r.f32());
-                        return vc;
+                    Map<String, Object> pl = new LinkedHashMap<>();
+                    pl.put("plateId", r.i32());
+                    pl.put("frontCarId", r.i32());
+                    pl.put("rearCarId", r.i32());
+                    pl.put("vinyls", r.array(new ItemSupplier>() {
+                        @Override
+                        public Map<String, Object> get() {
+                            r.byteVal();
+                            Map<String, Object> vl = new LinkedHashMap<>();
+                            vl.put("vectors", r.array(new ItemSupplier>() {
+                                @Override
+                                public Map<String, Object> get() {
+                                    Map<String, Object> vc = new LinkedHashMap<>();
+                                    vc.put("x", r.f32());
+                                    vc.put("y", r.f32());
+                                    vc.put("z", r.f32());
+                                    return vc;
+                                }
+                            }));
+                            vl.put("v", r.array(strSup));
+                            vl.put("floats", r.array(floatSup));
+                            vl.put("text", r.string());
+                            return vl;
+                        }
                     }));
-                    vl.put("v", r.array(r::string));
-                    vl.put("floats", r.array(r::f32));
-                    vl.put("text", r.string());
-                    return vl;
-                }));
-                return pl;
+                    return pl;
+                }
             });
             Map<String, Object> pd = new LinkedHashMap<>();
             pd.put("allPlates", allPlates);
@@ -964,18 +1074,18 @@ public class MainActivity extends Activity {
             p.put("carIDnStatus", null);
         } else {
             Map<String, Object> cs = new LinkedHashMap<>();
-            cs.put("carGeneratedIDs", r.array(r::string));
-            cs.put("carStatus", r.array(r::i32));
+            cs.put("carGeneratedIDs", r.array(strSup));
+            cs.put("carStatus", r.array(intSup));
             p.put("carIDnStatus", cs);
         }
 
         p.put("allData", r.string());
         p.put("flags", r.map());
-        p.put("animations", r.array(r::i32));
-        p.put("emojiPacks", r.array(r::i32));
-        p.put("wheels", r.array(r::i32));
-        p.put("boughtPoliceLights", r.array(r::i32));
-        p.put("boughtPoliceSirens", r.array(r::i32));
+        p.put("animations", r.array(intSup));
+        p.put("emojiPacks", r.array(intSup));
+        p.put("wheels", r.array(intSup));
+        p.put("boughtPoliceLights", r.array(intSup));
+        p.put("boughtPoliceSirens", r.array(intSup));
         return p;
     }
 
@@ -988,7 +1098,8 @@ public class MainActivity extends Activity {
             byte[] l2 = inf(l1);
             if (l2 != null) ls.add(l2);
         }
-        for (byte[] buf : ls) {
+        for (int i = 0; i < ls.size(); i++) {
+            byte[] buf = ls.get(i);
             if (buf == null || buf.length == 0) continue;
             int first = buf[0] & 0xFF;
             if (first == 17 || first == 23 || first == 24) {
@@ -1016,32 +1127,34 @@ public class MainActivity extends Activity {
         try {
             raw = Base64.getDecoder().decode(b64.trim());
         } catch (Exception e) {
-            return Map.of("ok", false, "err", "b64");
+            return mapOf2("ok", false, "err", "b64");
         }
         if (raw.length < 10) {
-            return Map.of("ok", false, "err", "short");
+            return mapOf2("ok", false, "err", "short");
         }
         Map<String, Object> d = da(raw);
         if (d != null) {
-            return Map.of("ok", true, "data", d);
+            return mapOf2("ok", true, "data", d);
         }
         if (fuid != null && !fuid.isEmpty()) {
             try {
                 byte[] x = inf(xd(raw, xk(fuid)));
                 if (x != null) {
                     Map<String, Object> r = da(x);
-                    if (r != null) return Map.of("ok", true, "data", r);
+                    if (r != null) return mapOf2("ok", true, "data", r);
                 }
             } catch (Exception ignored) {
             }
         }
-        for (byte[] k : gk(fuid == null ? "" : fuid, pwd, mail)) {
+        List<byte[]> keys = gk(fuid == null ? "" : fuid, pwd, mail);
+        for (int i = 0; i < keys.size(); i++) {
+            byte[] k = keys.get(i);
             byte[] pt = ad(raw, k);
             if (pt == null) continue;
             Map<String, Object> r = da(pt);
-            if (r != null) return Map.of("ok", true, "data", r);
+            if (r != null) return mapOf2("ok", true, "data", r);
         }
-        return Map.of("ok", false, "err", "no_decrypt");
+        return mapOf2("ok", false, "err", "no_decrypt");
     }
 
     public static boolean ch(Object a, Object b) {
@@ -1054,14 +1167,21 @@ public class MainActivity extends Activity {
             return true;
         }
         if (a instanceof Map || a instanceof List) {
-            return !Objects.equals(new JSONObject(Map.of("v", a)).toString(), new JSONObject(Map.of("v", b)).toString());
+            try {
+                JSONObject ja = new JSONObject();
+                ja.put("v", a);
+                JSONObject jb = new JSONObject();
+                jb.put("v", b);
+                return !Objects.equals(ja.toString(), jb.toString());
+            } catch (Exception ignored) {
+            }
         }
         return !Objects.equals(a, b);
     }
 
     @SuppressWarnings("rawtypes")
     public static byte[] pf(int fid, Object val) {
-        W w = new W();
+        final W w = new W();
         if (fid == 1 || fid == 3 || fid == 5) {
             w.string(val);
             return w.build();
@@ -1073,25 +1193,39 @@ public class MainActivity extends Activity {
         if (fid == 9) {
             List fr = asMapList(val);
             w.i32(fr.size());
-            for (Object fObj : fr) {
+            for (int i = 0; i < fr.size(); i++) {
+                Object fObj = fr.get(i);
                 Map fm = (fObj instanceof Map) ? (Map) fObj : Collections.emptyMap();
                 w.byteVal(3);
-                w.string(fm.getOrDefault("id", ""));
-                w.string(fm.getOrDefault("Name", ""));
-                w.string(fm.getOrDefault("accountID", ""));
+                Object idObj = fm.get("id");
+                Object nmObj = fm.get("Name");
+                Object accObj = fm.get("accountID");
+                w.string(idObj == null ? "" : idObj);
+                w.string(nmObj == null ? "" : nmObj);
+                w.string(accObj == null ? "" : accObj);
             }
             return w.build();
         }
         if (IL.contains(fid)) {
             List<Integer> arr = new ArrayList<>();
-            if (val instanceof List<?> l) for (Object o : l) arr.add(toInt(o));
-            w.array(arr, w::i32);
+            for (Object o : asList(val)) arr.add(toInt(o));
+            w.array(arr, new ItemConsumer<Integer>() {
+                @Override
+                public void accept(Integer item) {
+                    w.i32(item);
+                }
+            });
             return w.build();
         }
         if (FLL.contains(fid)) {
             List<Double> arr = new ArrayList<>();
-            if (val instanceof List<?> l) for (Object o : l) arr.add(toDouble(o));
-            w.array(arr, w::f32);
+            for (Object o : asList(val)) arr.add(toDouble(o));
+            w.array(arr, new ItemConsumer<Double>() {
+                @Override
+                public void accept(Double item) {
+                    w.f32(item);
+                }
+            });
             return w.build();
         }
         if (fid == 41 || fid == 42) {
@@ -1107,7 +1241,7 @@ public class MainActivity extends Activity {
             return w.build();
         }
         if (fid == 45) {
-            Map<?, ?> fl = (val instanceof Map<?, ?> m) ? m : Map.of();
+            Map<?, ?> fl = (val instanceof Map<?, ?>) ? (Map<?, ?>) val : Collections.emptyMap();
             w.i32(fl.size());
             for (Map.Entry<?, ?> e : fl.entrySet()) {
                 w.i32(toInt(e.getKey()));
@@ -1118,39 +1252,39 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    private record PickedField(int fid, byte[] blob) {}
-
     public static String bf(Map<String, Object> rec, String fuid, Map<String, Object> base, Set<String> force) {
-        Set<String> forceSet = force == null ? Set.of() : force;
+        Set<String> forceSet = force == null ? Collections.emptySet() : force;
         List<PickedField> picked = new ArrayList<>();
-        for (FieldSpec fs : FLDS) {
-            Object v = rec.get(fs.key());
+        for (int i = 0; i < FLDS.size(); i++) {
+            FieldSpec fs = FLDS.get(i);
+            Object v = rec.get(fs.key);
             if (v == null) continue;
             boolean ok;
-            if ("allData".equals(fs.key())) {
-                ok = (v instanceof String s) && !s.isEmpty();
-            } else if (forceSet.contains(fs.key())) {
+            if ("allData".equals(fs.key)) {
+                ok = (v instanceof String) && !((String) v).isEmpty();
+            } else if (forceSet.contains(fs.key)) {
                 ok = true;
             } else if (base != null) {
-                ok = ch(v, base.get(fs.key()));
+                ok = ch(v, base.get(fs.key));
             } else {
                 ok = true;
             }
             if (!ok) continue;
-            byte[] blob = pf(fs.fid(), v);
+            byte[] blob = pf(fs.fid, v);
             if (blob != null) {
-                picked.add(new PickedField(fs.fid(), blob));
+                picked.add(new PickedField(fs.fid, blob));
             }
         }
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         try {
             body.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(picked.size()).array());
-            for (PickedField pfItem : picked) {
+            for (int i = 0; i < picked.size(); i++) {
+                PickedField pfItem = picked.get(i);
                 ByteBuffer hdr = ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN);
-                hdr.putShort((short) pfItem.fid());
-                hdr.putInt(pfItem.blob().length);
+                hdr.putShort((short) pfItem.fid);
+                hdr.putInt(pfItem.blob.length);
                 body.write(hdr.array());
-                body.write(pfItem.blob());
+                body.write(pfItem.blob);
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -1161,9 +1295,35 @@ public class MainActivity extends Activity {
     }
 
     // ==================== أدوات مساعدة ====================
+    private static Map<String, Object> mapOf1(String k1, Object v1) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put(k1, v1);
+        return m;
+    }
+
+    private static Map<String, Object> mapOf2(String k1, Object v1, String k2, Object v2) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put(k1, v1);
+        m.put(k2, v2);
+        return m;
+    }
+
+    private static Set<String> setOf1(String s1) {
+        Set<String> s = new HashSet<>();
+        s.add(s1);
+        return s;
+    }
+
+    private static Set<String> setOf2(String s1, String s2) {
+        Set<String> s = new HashSet<>();
+        s.add(s1);
+        s.add(s2);
+        return s;
+    }
+
     private static int toInt(Object o) {
         if (o == null) return 0;
-        if (o instanceof Number n) return n.intValue();
+        if (o instanceof Number) return ((Number) o).intValue();
         try {
             return (int) Double.parseDouble(String.valueOf(o).trim());
         } catch (Exception e) {
@@ -1173,7 +1333,7 @@ public class MainActivity extends Activity {
 
     private static long toLong(Object o) {
         if (o == null) return 0L;
-        if (o instanceof Number n) return n.longValue();
+        if (o instanceof Number) return ((Number) o).longValue();
         try {
             return (long) Double.parseDouble(String.valueOf(o).trim());
         } catch (Exception e) {
@@ -1183,7 +1343,7 @@ public class MainActivity extends Activity {
 
     private static double toDouble(Object o) {
         if (o == null) return 0.0;
-        if (o instanceof Number n) return n.doubleValue();
+        if (o instanceof Number) return ((Number) o).doubleValue();
         try {
             return Double.parseDouble(String.valueOf(o).trim());
         } catch (Exception e) {
@@ -1206,8 +1366,8 @@ public class MainActivity extends Activity {
         for (String key : obj.keySet()) {
             Object val = obj.opt(key);
             if (val == JSONObject.NULL) map.put(key, null);
-            else if (val instanceof JSONObject jo) map.put(key, jsonToMap(jo));
-            else if (val instanceof JSONArray ja) map.put(key, jsonToList(ja));
+            else if (val instanceof JSONObject) map.put(key, jsonToMap((JSONObject) val));
+            else if (val instanceof JSONArray) map.put(key, jsonToList((JSONArray) val));
             else map.put(key, val);
         }
         return map;
@@ -1219,8 +1379,8 @@ public class MainActivity extends Activity {
         for (int i = 0; i < arr.length(); i++) {
             Object val = arr.opt(i);
             if (val == JSONObject.NULL) list.add(null);
-            else if (val instanceof JSONObject jo) list.add(jsonToMap(jo));
-            else if (val instanceof JSONArray ja) list.add(jsonToList(ja));
+            else if (val instanceof JSONObject) list.add(jsonToMap((JSONObject) val));
+            else if (val instanceof JSONArray) list.add(jsonToList((JSONArray) val));
             else list.add(val);
         }
         return list;
@@ -1280,8 +1440,8 @@ public class MainActivity extends Activity {
                 _HTTP_SEMAPHORE.acquire();
                 try {
                     String jsonStr;
-                    if (bodyObj instanceof JSONObject jo) jsonStr = jo.toString();
-                    else if (bodyObj instanceof Map<?, ?> mp) jsonStr = new JSONObject(mp).toString();
+                    if (bodyObj instanceof JSONObject) jsonStr = bodyObj.toString();
+                    else if (bodyObj instanceof Map<?, ?>) jsonStr = new JSONObject((Map<?, ?>) bodyObj).toString();
                     else jsonStr = String.valueOf(bodyObj);
 
                     int timeoutMs = Math.max(5, tmoSec) * 1000;
@@ -1291,7 +1451,7 @@ public class MainActivity extends Activity {
                     conn.setRequestMethod("POST");
                     conn.setDoOutput(true);
 
-                    Map<String, String> headers = hdr != null ? hdr : Map.of("Content-Type", "application/json");
+                    Map<String, String> headers = hdr != null ? hdr : Collections.singletonMap("Content-Type", "application/json");
                     for (Map.Entry<String, String> e : headers.entrySet()) {
                         if (!"host".equalsIgnoreCase(e.getKey())) {
                             conn.setRequestProperty(e.getKey(), e.getValue());
@@ -1333,10 +1493,10 @@ public class MainActivity extends Activity {
         }
 
         public Map<String, Object> login(String mail, String pwd) {
-            Map<String, String> hdr = Map.of(
-                    "Content-Type", "application/json",
-                    "User-Agent", "UnityPlayer/2022.3.62f2"
-            );
+            Map<String, String> hdr = new LinkedHashMap<>();
+            hdr.put("Content-Type", "application/json");
+            hdr.put("User-Agent", "UnityPlayer/2022.3.62f2");
+
             JSONObject body = new JSONObject();
             try {
                 body.put("email", mail)
@@ -1344,10 +1504,10 @@ public class MainActivity extends Activity {
                         .put("returnSecureToken", true)
                         .put("clientType", "CLIENT_TYPE_ANDROID");
             } catch (JSONException e) {
-                return Map.of("ok", false, "err", "json");
+                return mapOf2("ok", false, "err", "json");
             }
             JSONObject res = post(ULG, body, hdr, 30);
-            if (res == null) return Map.of("ok", false, "err", "net");
+            if (res == null) return mapOf2("ok", false, "err", "net");
             if (res.has("idToken")) {
                 Map<String, Object> okRes = new LinkedHashMap<>();
                 okRes.put("ok", true);
@@ -1359,16 +1519,18 @@ public class MainActivity extends Activity {
             String msg = res.optJSONObject("error") != null
                     ? res.optJSONObject("error").optString("message", "").toUpperCase(Locale.ROOT)
                     : "";
-            for (String k : List.of("EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS",
-                    "TOO_MANY_ATTEMPTS", "USER_DISABLED", "INVALID_EMAIL")) {
-                if (msg.contains(k)) return Map.of("ok", false, "err", k);
+            List<String> knownErrs = Arrays.asList("EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS",
+                    "TOO_MANY_ATTEMPTS", "USER_DISABLED", "INVALID_EMAIL");
+            for (int i = 0; i < knownErrs.size(); i++) {
+                String k = knownErrs.get(i);
+                if (msg.contains(k)) return mapOf2("ok", false, "err", k);
             }
-            return Map.of("ok", false, "err", msg.substring(0, Math.min(80, msg.length())));
+            return mapOf2("ok", false, "err", msg.substring(0, Math.min(80, msg.length())));
         }
 
         public Map<String, Object> ce(long uid, String ne) {
             Map<String, Object> i = info(uid);
-            if (i == null) return Map.of("ok", false, "err", "no_login");
+            if (i == null) return mapOf2("ok", false, "err", "no_login");
             String tok = String.valueOf(i.get("token"));
             JSONObject body = new JSONObject();
             try {
@@ -1378,16 +1540,16 @@ public class MainActivity extends Activity {
             if (r != null && (r.has("idToken") || r.has("email"))) {
                 i.put("mail", ne);
                 if (r.has("idToken")) i.put("token", r.optString("idToken", tok));
-                return Map.of("ok", true);
+                return mapOf1("ok", true);
             }
             String err = (r != null && r.optJSONObject("error") != null)
                     ? r.optJSONObject("error").optString("message", "") : "net";
-            return Map.of("ok", false, "err", err.substring(0, Math.min(100, err.length())));
+            return mapOf2("ok", false, "err", err.substring(0, Math.min(100, err.length())));
         }
 
         public Map<String, Object> cp(long uid, String np) {
             Map<String, Object> i = info(uid);
-            if (i == null) return Map.of("ok", false, "err", "no_login");
+            if (i == null) return mapOf2("ok", false, "err", "no_login");
             String tok = String.valueOf(i.get("token"));
             JSONObject body = new JSONObject();
             try {
@@ -1397,11 +1559,11 @@ public class MainActivity extends Activity {
             if (r != null && r.has("idToken")) {
                 i.put("pwd", np);
                 i.put("token", r.optString("idToken", tok));
-                return Map.of("ok", true);
+                return mapOf1("ok", true);
             }
             String err = (r != null && r.optJSONObject("error") != null)
                     ? r.optJSONObject("error").optString("message", "") : "net";
-            return Map.of("ok", false, "err", err.substring(0, Math.min(100, err.length())));
+            return mapOf2("ok", false, "err", err.substring(0, Math.min(100, err.length())));
         }
 
         public Object[] token(long uid) {
@@ -1429,12 +1591,12 @@ public class MainActivity extends Activity {
             String b64 = r.optString("result", "");
             Map<String, Object> d = un(
                     b64,
-                    String.valueOf(i.getOrDefault("fuid", "")),
-                    String.valueOf(i.getOrDefault("pwd", "")),
-                    String.valueOf(i.getOrDefault("mail", ""))
+                    strOrDefault(i, "fuid", ""),
+                    strOrDefault(i, "pwd", ""),
+                    strOrDefault(i, "mail", "")
             );
             if (Boolean.TRUE.equals(d.get("ok")) && d.get("data") instanceof Map<?, ?>) {
-                pp(uid, asStringObjectMap(d.get("data")), String.valueOf(i.getOrDefault("mail", "")));
+                pp(uid, asStringObjectMap(d.get("data")), strOrDefault(i, "mail", ""));
                 return true;
             }
             return false;
@@ -1442,9 +1604,9 @@ public class MainActivity extends Activity {
 
         public boolean isok(Object v) {
             if (v == null || v == JSONObject.NULL || Boolean.FALSE.equals(v)) return false;
-            if (Boolean.TRUE.equals(v) || (v instanceof Number n && n.intValue() == 1)) return true;
-            if (v instanceof String s) {
-                String x = s.trim();
+            if (Boolean.TRUE.equals(v) || (v instanceof Number && ((Number) v).intValue() == 1)) return true;
+            if (v instanceof String) {
+                String x = ((String) v).trim();
                 if ("1".equals(x)) return true;
                 if ("0".equals(x)) return false;
                 try {
@@ -1453,13 +1615,18 @@ public class MainActivity extends Activity {
                     return false;
                 }
             }
-            if (v instanceof JSONObject jo) {
-                for (String k : List.of("result", "ok", "success")) {
+            List<String> keys = Arrays.asList("result", "ok", "success");
+            if (v instanceof JSONObject) {
+                JSONObject jo = (JSONObject) v;
+                for (int i = 0; i < keys.size(); i++) {
+                    String k = keys.get(i);
                     if (jo.has(k)) return isok(jo.opt(k));
                 }
             }
-            if (v instanceof Map<?, ?> m) {
-                for (String k : List.of("result", "ok", "success")) {
+            if (v instanceof Map<?, ?>) {
+                Map<?, ?> m = (Map<?, ?>) v;
+                for (int i = 0; i < keys.size(); i++) {
+                    String k = keys.get(i);
                     if (m.containsKey(k)) return isok(m.get(k));
                 }
             }
@@ -1486,19 +1653,19 @@ public class MainActivity extends Activity {
 
         public Map<String, Object> commit(long uid, Map<String, Object> data, Set<String> force) {
             Object[] tk = token(uid);
-            if (!Boolean.TRUE.equals(tk[0])) return Map.of("ok", false, "err", tk[1]);
+            if (!Boolean.TRUE.equals(tk[0])) return mapOf2("ok", false, "err", tk[1]);
             String tok = String.valueOf(tk[2]);
             Map<String, Object> i = info(uid);
-            String fuid = i != null ? String.valueOf(i.getOrDefault("fuid", "")) : "";
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : "";
+            String fuid = i != null ? strOrDefault(i, "fuid", "") : "";
+            String mail = i != null ? strOrDefault(i, "mail", "") : "";
             Map<String, Object> base = gp(uid, mail);
             if (base.isEmpty()) base = null;
             Object[] res = push(tok, data, fuid, base, force);
             if (Boolean.TRUE.equals(res[0])) {
                 pp(uid, data, mail);
-                return Map.of("ok", true);
+                return mapOf1("ok", true);
             }
-            return Map.of("ok", false, "err", res[1]);
+            return mapOf2("ok", false, "err", res[1]);
         }
 
         public long cap(String kind) {
@@ -1508,9 +1675,9 @@ public class MainActivity extends Activity {
         public Map<String, Object> patch(long uid, Map<String, Object> ch, Set<String> force) {
             pull(uid, false);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
             for (Map.Entry<String, Object> e : ch.entrySet()) {
                 String k = e.getKey();
                 Object v = e.getValue();
@@ -1525,52 +1692,55 @@ public class MainActivity extends Activity {
         public Map<String, Object> flts(long uid, List<double[]> pairs) {
             pull(uid, false);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
             List<Double> fl = new ArrayList<>();
-            if (data.get("floats") instanceof List<?> l) {
-                for (Object o : l) fl.add(toDouble(o));
-            }
+            for (Object o : asList(data.get("floats"))) fl.add(toDouble(o));
             int top = 0;
-            for (double[] pr : pairs) top = Math.max(top, (int) pr[0]);
+            for (int iPair = 0; iPair < pairs.size(); iPair++) {
+                top = Math.max(top, (int) pairs.get(iPair)[0]);
+            }
             while (fl.size() <= top) fl.add(0.0);
-            for (double[] pr : pairs) fl.set((int) pr[0], pr[1]);
+            for (int iPair = 0; iPair < pairs.size(); iPair++) {
+                double[] pr = pairs.get(iPair);
+                fl.set((int) pr[0], pr[1]);
+            }
             data.put("floats", fl);
             return commit(uid, data, null);
         }
 
         public Map<String, Object> gm(long uid, long amt) {
-            return patch(uid, Map.of("money", Math.min(amt, cap("money"))), null);
+            return patch(uid, mapOf1("money", Math.min(amt, cap("money"))), null);
         }
 
         public Map<String, Object> gc(long uid, long amt) {
-            return patch(uid, Map.of("coin", Math.min(amt, cap("coin"))), null);
+            return patch(uid, mapOf1("coin", Math.min(amt, cap("coin"))), null);
         }
 
         public Map<String, Object> sid(long uid, String pid) {
-            return patch(uid, Map.of("localID", pid.toUpperCase(Locale.ROOT)), Set.of("localID"));
+            return patch(uid, mapOf1("localID", pid.toUpperCase(Locale.ROOT)), setOf1("localID"));
         }
 
         public Map<String, Object> sn(long uid, String n) {
             pull(uid, true);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
             data.put("Name", n);
-            return commit(uid, data, Set.of("Name"));
+            return commit(uid, data, setOf1("Name"));
         }
 
         public Map<String, Object> rainbowName(long uid) {
             pull(uid, true);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
             String plain = Pattern.compile("</?color(?:=[^>]*)?>", Pattern.CASE_INSENSITIVE)
                     .matcher(String.valueOf(data.get("Name"))).replaceAll("");
-            if (plain.isEmpty()) return Map.of("ok", false, "err", "empty_name");
+            if (plain.isEmpty()) return mapOf2("ok", false, "err", "empty_name");
             String[] palette = {"#FF0000", "#FF7F00", "#FFFF00", "#00FF00", "#00BFFF", "#0000FF", "#8B00FF"};
             StringBuilder sb = new StringBuilder();
             for (int n = 0; n < plain.length(); n++) {
@@ -1578,43 +1748,44 @@ public class MainActivity extends Activity {
                         .append(plain.charAt(n)).append("</color>");
             }
             data.put("Name", sb.toString());
-            return commit(uid, data, Set.of("Name"));
+            return commit(uid, data, setOf1("Name"));
         }
 
         public Map<String, Object> ue(long uid) {
             pull(uid, true);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
             List<Integer> rng = new ArrayList<>();
             for (int k = 1; k <= 50; k++) rng.add(k);
             data.put("emojiPacks", rng);
             data.put("animations", new ArrayList<>(rng));
-            return commit(uid, data, Set.of("emojiPacks", "animations"));
+            return commit(uid, data, setOf2("emojiPacks", "animations"));
         }
 
         public Map<String, Object> w16(long uid) {
-            return flts(uid, List.of(new double[]{32, 1.0}));
+            return flts(uid, Collections.singletonList(new double[]{32, 1.0}));
         }
 
         public Map<String, Object> setLevels(long uid, boolean completed) {
             pull(uid, true);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
-            int curSize = (data.get("LevelsDoneTime") instanceof List<?> l) ? l.size() : 0;
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
+            int curSize = asList(data.get("LevelsDoneTime")).size();
             int count = Math.max(81, curSize);
             List<Double> lvls = new ArrayList<>(count);
             double val = completed ? 1.0 : 0.0;
             for (int idx = 0; idx < count; idx++) lvls.add(val);
             data.put("LevelsDoneTime", lvls);
-            Map<String, Object> res = commit(uid, data, Set.of("LevelsDoneTime"));
+            Map<String, Object> res = commit(uid, data, setOf1("LevelsDoneTime"));
             if (Boolean.TRUE.equals(res.get("ok"))) {
-                return Map.of("ok", true, "levels", count);
+                return mapOf2("ok", true, "levels", count);
             }
-            return Map.of("ok", false, "err", res.getOrDefault("err", "save_fail"));
+            Object errVal = res.get("err");
+            return mapOf2("ok", false, "err", errVal != null ? errVal : "save_fail");
         }
 
         public Map<String, Object> allLevels(long uid) {
@@ -1626,28 +1797,28 @@ public class MainActivity extends Activity {
         }
 
         public Map<String, Object> horns(long uid) {
-            return flts(uid, List.of(
+            return flts(uid, Arrays.asList(
                     new double[]{27, 1.0}, new double[]{28, 1.0}, new double[]{29, 1.0},
                     new double[]{30, 1.0}, new double[]{31, 1.0}
             ));
         }
 
         public Map<String, Object> fuel(long uid) {
-            return flts(uid, List.of(new double[]{3, 1.0}));
+            return flts(uid, Collections.singletonList(new double[]{3, 1.0}));
         }
 
         public Map<String, Object> dmg(long uid) {
-            return flts(uid, List.of(new double[]{34, 1.0}));
+            return flts(uid, Collections.singletonList(new double[]{34, 1.0}));
         }
 
         public Map<String, Object> smoke(long uid) {
-            return flts(uid, List.of(new double[]{33, 1.0}));
+            return flts(uid, Collections.singletonList(new double[]{33, 1.0}));
         }
 
         public Map<String, Object> rank(long uid) {
             pull(uid, true);
             Object[] tk = token(uid);
-            if (!Boolean.TRUE.equals(tk[0])) return Map.of("ok", false, "err", "token:" + tk[1]);
+            if (!Boolean.TRUE.equals(tk[0])) return mapOf2("ok", false, "err", "token:" + tk[1]);
             String tok = String.valueOf(tk[2]);
             try {
                 JSONObject rd = new JSONObject()
@@ -1665,30 +1836,30 @@ public class MainActivity extends Activity {
                 Map<String, String> h = new LinkedHashMap<>(HDR);
                 h.put("Authorization", "Bearer " + tok);
                 JSONObject result = post(RANK_URL, body, h, 30);
-                if (result == null) return Map.of("ok", false, "err", "rank_api_no_response");
+                if (result == null) return mapOf2("ok", false, "err", "rank_api_no_response");
                 Object val = result.opt("result");
-                if (isok(val)) return Map.of("ok", true, "message", "OK");
+                if (isok(val)) return mapOf2("ok", true, "message", "OK");
                 String err = String.valueOf(val != null ? val : result.opt("error"));
-                return Map.of("ok", false, "err", err.substring(0, Math.min(120, err.length())));
+                return mapOf2("ok", false, "err", err.substring(0, Math.min(120, err.length())));
             } catch (JSONException e) {
-                return Map.of("ok", false, "err", "json");
+                return mapOf2("ok", false, "err", "json");
             }
         }
 
         public Map<String, Object> fix(long uid) {
             pull(uid, false);
             Map<String, Object> i = info(uid);
-            String mail = i != null ? String.valueOf(i.getOrDefault("mail", "")) : null;
+            String mail = i != null ? strOrDefault(i, "mail", "") : null;
             Map<String, Object> data = deepCopyMap(gp(uid, mail));
-            if (data.isEmpty() || data.get("Name") == null) return Map.of("ok", false, "err", "no_data");
+            if (data.isEmpty() || data.get("Name") == null) return mapOf2("ok", false, "err", "no_data");
             List<Double> fl = new ArrayList<>();
-            if (data.get("floats") instanceof List<?> l) {
-                for (int idx = 0; idx < Math.min(54, l.size()); idx++) fl.add(toDouble(l.get(idx)));
-            }
+            List<?> rawFl = asList(data.get("floats"));
+            for (int idx = 0; idx < Math.min(54, rawFl.size()); idx++) fl.add(toDouble(rawFl.get(idx)));
             while (fl.size() < 54) fl.add(0.0);
             int bugs = 0;
             List<Double> fixed = new ArrayList<>(54);
-            for (double v : fl) {
+            for (int idx = 0; idx < fl.size(); idx++) {
+                double v = fl.get(idx);
                 if (Double.compare(v, 1.0) == 0) {
                     fixed.add(1.0);
                 } else if (v > 1.0) {
@@ -1701,8 +1872,8 @@ public class MainActivity extends Activity {
             data.put("floats", fixed);
             Map<String, Object> r = commit(uid, data, null);
             return Boolean.TRUE.equals(r.get("ok"))
-                    ? Map.of("ok", true, "fixed", bugs)
-                    : Map.of("ok", false, "err", "fix_fail");
+                    ? mapOf2("ok", true, "fixed", bugs)
+                    : mapOf2("ok", false, "err", "fix_fail");
         }
     }
 
@@ -1718,7 +1889,7 @@ public class MainActivity extends Activity {
         rec.put("Name", name);
         rec.put("coin", coin);
         Set<String> allKeys = new HashSet<>();
-        for (FieldSpec fs : FLDS) allKeys.add(fs.key());
+        for (int i = 0; i < FLDS.size(); i++) allKeys.add(FLDS.get(i).key);
         return new String[]{bf(rec, fuid, null, allKeys), name};
     }
 
@@ -1739,7 +1910,7 @@ public class MainActivity extends Activity {
             su = meng.post(USU, suBody, null, 15);
         }
         if (su == null || !su.has("idToken")) {
-            return Map.of("ok", false, "err", "signup_fail");
+            return mapOf2("ok", false, "err", "signup_fail");
         }
         String tk = su.optString("idToken", "");
         String fu = su.optString("localId", "");
@@ -1758,7 +1929,7 @@ public class MainActivity extends Activity {
             so = r != null && meng.isok(r);
         } catch (Exception ignored) {
         }
-        if (!so) return Map.of("ok", false, "err", "game_record_save_failed");
+        if (!so) return mapOf2("ok", false, "err", "game_record_save_failed");
         Map<String, Object> acc = new LinkedHashMap<>();
         acc.put("email", email);
         acc.put("password", pwd);
@@ -1766,6 +1937,6 @@ public class MainActivity extends Activity {
         acc.put("player_name", pn);
         acc.put("money", 50_000_000L);
         acc.put("coin", 30_000L);
-        return Map.of("ok", true, "account", acc);
+        return mapOf2("ok", true, "account", acc);
     }
 }

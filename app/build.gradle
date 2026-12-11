@@ -3,21 +3,18 @@ plugins {
 }
 
 android {
-    namespace "cpm.bot.abbas"
+    namespace 'com.hroof.hrof'
     compileSdk 34
 
     defaultConfig {
-        applicationId "cpm.bot.abbas"
-        minSdk 24
+        applicationId "com.hroof.hrof"
+        minSdk 26
         targetSdk 34
         versionCode 1
         versionName "1.0"
     }
 
     buildTypes {
-        debug {
-            minifyEnabled false
-        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -28,17 +25,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-
-    sourceSets {
-        main {
-            java.srcDirs = ['src/main/java']
-            res.srcDirs = ['src/main/res']
-            assets.srcDirs = ['src/main/assets']
-        }
-    }
 }
 
 dependencies {
-    implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
-    implementation 'org.json:json:20240303'
 }
