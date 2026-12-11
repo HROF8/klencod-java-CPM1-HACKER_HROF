@@ -477,10 +477,6 @@ public class MainActivity extends Activity {
         void onSubmit(long value);
     }
 
-    private interface ByteConsumer {
-        void accept(int value);
-    }
-
     private interface ItemConsumer<T> {
         void accept(T item);
     }
