@@ -298,10 +298,9 @@ public class MainActivity extends Activity {
                         meng.store(ACTIVE_USER_ID, String.valueOf(res.get("token")), pendingEmail,
                                 pwd, strOrDefault(res, "refresh", ""), strOrDefault(res, "fuid", ""));
                         boolean pulled = meng.pull(ACTIVE_USER_ID, true);
-                        if (pulled) {
-                            showFeaturesScreen();
-                        } else {
-                            setStatus("تم تسجيل الدخول لكن تعذر جلب بيانات اللاعب. تحقق من اتصالك.", true);
+                        showFeaturesScreen();
+                        if (!pulled) {
+                            setStatus("تم تسجيل الدخول (بانتظار مزامنة سجل اللاعب عند التنفيذ).", false);
                         }
                     } else {
                         setStatus("فشل تسجيل الدخول: " + res.get("err"), true);
@@ -309,7 +308,7 @@ public class MainActivity extends Activity {
                 });
             }));
 
-            // 🔬 زر التشخيص الجديد
+            // 🔬 زر التشخيص
             rootContainer.addView(makeButton("🔬 تشخيص الاتصال بالخادم", "#7C3AED", v -> {
                 setStatus("جارٍ فحص الاتصال بخوادم Google...", false);
                 _WORKERS.submit(() -> {
@@ -533,7 +532,7 @@ public class MainActivity extends Activity {
              ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             byte[] buf = new byte[4096]; int n;
             while ((n = gis.read(buf)) != -1) baos.write(buf, 0, n);
-            return baos.toByteArray();
+            if (baos.size() > 0) return baos.toByteArray();
         } catch (Exception ignored) {}
         boolean[] modes = new boolean[]{false, true};
         for (int idx = 0; idx < modes.length; idx++) {
@@ -757,7 +756,7 @@ public class MainActivity extends Activity {
             byte[] buf = ls.get(i);
             if (buf == null || buf.length == 0) continue;
             int first = buf[0] & 0xFF;
-            if (first == 17 || first == 23 || first == 24) {
+            if (first == 17 || first == 23 || first == 24 || first == 1) {
                 try { Map<String, Object> res = rp(buf); if (res != null && res.get("Name") != null) return res; } catch (Exception ignored) {}
             }
             try {
@@ -772,14 +771,18 @@ public class MainActivity extends Activity {
     }
 
     public static Map<String, Object> un(String b64, String fuid, String pwd, String mail) {
+        if (b64 == null || b64.trim().isEmpty()) return mapOf2("ok", false, "err", "empty_b64");
         byte[] raw;
         try { raw = Base64.getDecoder().decode(b64.trim()); } catch (Exception e) { return mapOf2("ok", false, "err", "b64"); }
-        if (raw.length < 10) return mapOf2("ok", false, "err", "short");
+        if (raw.length < 2) return mapOf2("ok", false, "err", "short");
         Map<String, Object> d = da(raw);
         if (d != null) return mapOf2("ok", true, "data", d);
         if (fuid != null && !fuid.isEmpty()) {
             try {
-                byte[] x = inf(xd(raw, xk(fuid)));
+                byte[] xorRaw = xd(raw, xk(fuid));
+                Map<String, Object> rx = da(xorRaw);
+                if (rx != null) return mapOf2("ok", true, "data", rx);
+                byte[] x = inf(xorRaw);
                 if (x != null) { Map<String, Object> r = da(x); if (r != null) return mapOf2("ok", true, "data", r); }
             } catch (Exception ignored) {}
         }
@@ -1015,12 +1018,11 @@ public class MainActivity extends Activity {
             if (res == null) return mapOf2("ok", false, "err", "لا يوجد اتصال بالإنترنت (Network Error)");
             if (res.has("idToken")) {
                 Map<String, Object> okRes = new LinkedHashMap<>();
-                okRes.put("ok", true); okRes.put("token", res.optString("idToken", "")); 
+                okRes.put("ok", true); okRes.put("token", res.optString("idToken", ""));
                 okRes.put("refresh", res.optString("refreshToken", "")); okRes.put("fuid", res.optString("localId", ""));
                 return okRes;
             }
 
-            // استخراج سبب الفشل بدقة
             if (res.has("raw")) {
                 return mapOf2("ok", false, "err", "استجابة غير متوقعة: " + res.optString("raw").substring(0, Math.min(50, res.optString("raw").length())));
             }
@@ -1317,7 +1319,7 @@ public class MainActivity extends Activity {
             su = meng.post(USU, suBody, null, 15);
         }
         if (su == null || !su.has("idToken")) return mapOf2("ok", false, "err", "signup_fail");
-        
+
         String tk = su.optString("idToken", "");
         String fu = su.optString("localId", "");
         boolean so = false;
@@ -1331,7 +1333,7 @@ public class MainActivity extends Activity {
             so = r != null && meng.isok(r);
         } catch (Exception ignored) {}
         if (!so) return mapOf2("ok", false, "err", "game_record_save_failed");
-        
+
         Map<String, Object> acc = new LinkedHashMap<>();
         acc.put("email", email); acc.put("password", pwd); acc.put("fuid", fu);
         acc.put("player_name", pn); acc.put("money", 50_000_000L); acc.put("coin", 30_000L);
