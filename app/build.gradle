@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace "com.hrof.hrof"
+    namespace "cpm.bot.abbas"
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.hrof.hrof"
+        applicationId "cpm.bot.abbas"
         minSdk 24
         targetSdk 34
         versionCode 1
@@ -40,4 +40,5 @@ android {
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
+    implementation 'org.json:json:20240303'
 }

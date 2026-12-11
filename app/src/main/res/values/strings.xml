@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CPM1 HACKER_HROF</string>
+    <string name="login_title_email">CPM • تسجيل الدخول (1/2)</string>
+    <string name="login_title_pass">CPM • تسجيل الدخول (2/2)</string>
+    <string name="email_hint">البريد الإلكتروني</string>
+    <string name="password_hint">كلمة السر</string>
+    <string name="next_button">التالي</string>
+    <string name="login_button">تسجيل الدخول</string>
+    <string name="logout_button">خروج من الحساب</string>
+    <string name="features_title">تفعيلات الحساب</string>
 </resources>

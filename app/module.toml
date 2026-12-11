@@ -3,7 +3,7 @@ version = 2
 [module]
 type = "android-app"
 name = "app"
-languageLevel = "JAVA_8"
+languageLevel = "JAVA_17"
 output = "build/classes"
 
 [sourceSets.main]
@@ -13,7 +13,7 @@ java = ["src/main/java"]
 res = ["src/main/res"]
 
 [android]
-namespace = "com.hrof.hrof"
+namespace = "cpm.bot.abbas"
 compileSdk = 34
 minSdk = 24
 targetSdk = 34
