@@ -715,8 +715,13 @@ public class MainActivity extends Activity {
             p.add(new byte[]{(byte) (v & 0xFF)});
         }
 
+        // ---- إصلاح 1: overload int لجعل مرجع الطريقة this::i32 يعمل مع ItemConsumer<Integer> ----
+        public void i32(int v) {
+            p.add(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array());
+        }
+
         public void i32(long v) {
-            p.add(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt((int) v).array());
+            i32((int) v);
         }
 
         public void f32(double v) {
@@ -1290,10 +1295,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---- إصلاح 2: استخدام names() بدلاً من keySet() للتوافق مع org.json القديم ----
     public static Map<String, Object> jsonToMap(JSONObject obj) {
         Map<String, Object> map = new LinkedHashMap<>();
         if (obj == null) return map;
-        for (String key : obj.keySet()) {
+        JSONArray names = obj.names();
+        if (names == null) return map;
+        for (int i = 0; i < names.length(); i++) {
+            String key = names.optString(i);
             Object val = obj.opt(key);
             if (val == JSONObject.NULL) map.put(key, null);
             else if (val instanceof JSONObject) map.put(key, jsonToMap((JSONObject) val));
