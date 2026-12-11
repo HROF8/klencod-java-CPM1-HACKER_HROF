@@ -427,8 +427,7 @@ public class MainActivity extends Activity {
                         _WORKERS.submit(() -> {
                             Map<String, Object> r = _fgf();
                             if (Boolean.TRUE.equals(r.get("ok"))) {
-                                @SuppressWarnings("unchecked")
-                                Map<String, Object> acc = (Map<String, Object>) r.get("account");
+                                Map<String, Object> acc = asStringObjectMap(r.get("account"));
                                 setStatus("تم الإنشاء: " + acc.get("email") + " | " + acc.get("password"), false);
                             } else {
                                 setStatus("فشل إنشاء الحساب: " + r.get("err"), true);
@@ -506,6 +505,30 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
+    }
+
+    // ==================== دوال التحويل الآمنة للمجموعات ====================
+    @SuppressWarnings("unchecked")
+    private static List> asMapList(Object raw) {
+        if (!(raw instanceof List<?>)) {
+            return Collections.emptyList();
+        }
+        List<?> src = (List<?>) raw;
+        List> out = new ArrayList<>(src.size());
+        for (Object item : src) {
+            if (item instanceof Map<?, ?>) {
+                out.add((Map<String, Object>) item);
+            }
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asStringObjectMap(Object raw) {
+        if (raw instanceof Map<?, ?>) {
+            return (Map<String, Object>) raw;
+        }
+        return Collections.emptyMap();
     }
 
     // ==================== دوال التشفير وفك الضغط والتمثيل الثنائي ====================
@@ -711,34 +734,24 @@ public class MainActivity extends Activity {
             i32(g instanceof Number n ? n.intValue() : 0);
         }
 
-        @SuppressWarnings("unchecked")
         public void plates(Map<String, Object> d) {
             if (d == null || d.isEmpty()) {
                 byteVal(0);
                 return;
             }
             byteVal(1);
-            Object rawPlates = d.get("allPlates");
-            List> pl = (rawPlates instanceof List<?>)
-                    ? (List>) rawPlates
-                    : Collections.emptyList();
+            List> pl = asMapList(d.get("allPlates"));
             i32(pl.size());
             for (Map<String, Object> pMap : pl) {
                 byteVal(4);
                 i32(toInt(pMap.get("plateId")));
                 i32(toInt(pMap.get("frontCarId")));
                 i32(toInt(pMap.get("rearCarId")));
-                Object rawVinyls = pMap.get("vinyls");
-                List> vs = (rawVinyls instanceof List<?>)
-                        ? (List>) rawVinyls
-                        : Collections.emptyList();
+                List> vs = asMapList(pMap.get("vinyls"));
                 i32(vs.size());
                 for (Map<String, Object> vMap : vs) {
                     byteVal(4);
-                    Object rawVecs = vMap.get("vectors");
-                    List> vecs = (rawVecs instanceof List<?>)
-                            ? (List>) rawVecs
-                            : Collections.emptyList();
+                    List> vecs = asMapList(vMap.get("vectors"));
                     i32(vecs.size());
                     for (Map<String, Object> vv : vecs) {
                         ByteBuffer bb = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN);
@@ -1042,7 +1055,6 @@ public class MainActivity extends Activity {
         return !Objects.equals(a, b);
     }
 
-    @SuppressWarnings("unchecked")
     public static byte[] pf(int fid, Object val) {
         W w = new W();
         if (fid == 1 || fid == 3 || fid == 5) {
@@ -1054,9 +1066,7 @@ public class MainActivity extends Activity {
             return w.build();
         }
         if (fid == 9) {
-            List> fr = (val instanceof List<?>)
-                    ? (List>) val
-                    : Collections.emptyList();
+            List> fr = asMapList(val);
             w.i32(fr.size());
             for (Map<String, Object> f : fr) {
                 Map<String, Object> fm = f == null ? Map.of() : f;
@@ -1080,15 +1090,15 @@ public class MainActivity extends Activity {
             return w.build();
         }
         if (fid == 41 || fid == 42) {
-            w.equip(val instanceof Map<?, ?> m ? (Map<String, Object>) m : null);
+            w.equip(val instanceof Map<?, ?> ? asStringObjectMap(val) : null);
             return w.build();
         }
         if (fid == 43) {
-            w.plates(val instanceof Map<?, ?> m ? (Map<String, Object>) m : null);
+            w.plates(val instanceof Map<?, ?> ? asStringObjectMap(val) : null);
             return w.build();
         }
         if (fid == 44) {
-            w.carstat(val instanceof Map<?, ?> m ? (Map<String, Object>) m : null);
+            w.carstat(val instanceof Map<?, ?> ? asStringObjectMap(val) : null);
             return w.build();
         }
         if (fid == 45) {
@@ -1418,10 +1428,8 @@ public class MainActivity extends Activity {
                     String.valueOf(i.getOrDefault("pwd", "")),
                     String.valueOf(i.getOrDefault("mail", ""))
             );
-            if (Boolean.TRUE.equals(d.get("ok")) && d.get("data") instanceof Map<?, ?> dm) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> castMap = (Map<String, Object>) dm;
-                pp(uid, castMap, String.valueOf(i.getOrDefault("mail", "")));
+            if (Boolean.TRUE.equals(d.get("ok")) && d.get("data") instanceof Map<?, ?>) {
+                pp(uid, asStringObjectMap(d.get("data")), String.valueOf(i.getOrDefault("mail", "")));
                 return true;
             }
             return false;
