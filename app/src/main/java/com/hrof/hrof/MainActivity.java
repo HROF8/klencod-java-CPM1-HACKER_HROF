@@ -465,22 +465,27 @@ public class MainActivity extends Activity {
         });
     }
 
+    @FunctionalInterface
     private interface ServiceOp {
         Map<String, Object> call();
     }
 
+    @FunctionalInterface
     private interface TextCallback {
         void onSubmit(String value);
     }
 
+    @FunctionalInterface
     private interface NumberCallback {
         void onSubmit(long value);
     }
 
+    @FunctionalInterface
     private interface ItemConsumer<T> {
         void accept(T item);
     }
 
+    @FunctionalInterface
     private interface ItemSupplier<T> {
         T get();
     }
@@ -766,12 +771,7 @@ public class MainActivity extends Activity {
                         try { ints.add(Integer.parseInt(o.toString())); } catch (Exception ignored) {}
                     }
                 }
-                array(ints, new ItemConsumer<Integer>() {
-                    @Override
-                    public void accept(Integer item) {
-                        i32(item);
-                    }
-                });
+                array(ints, this::i32);
             }
             Object g = d.get("Gender");
             i32(g instanceof Number ? ((Number) g).intValue() : 0);
@@ -811,23 +811,13 @@ public class MainActivity extends Activity {
                     for (Object o : asList(vMap.get("v"))) {
                         strV.add(o == null ? "" : String.valueOf(o));
                     }
-                    array(strV, new ItemConsumer<String>() {
-                        @Override
-                        public void accept(String item) {
-                            string(item);
-                        }
-                    });
+                    array(strV, this::string);
 
                     List<Double> flList = new ArrayList<>();
                     for (Object o : asList(vMap.get("floats"))) {
                         flList.add(toDouble(o));
                     }
-                    array(flList, new ItemConsumer<Double>() {
-                        @Override
-                        public void accept(Double item) {
-                            f32(item);
-                        }
-                    });
+                    array(flList, this::f32);
 
                     Object txtObj = vMap.get("text");
                     string(txtObj == null ? "" : txtObj);
@@ -845,23 +835,13 @@ public class MainActivity extends Activity {
             for (Object o : asList(d.get("carGeneratedIDs"))) {
                 ids.add(o == null ? "" : String.valueOf(o));
             }
-            array(ids, new ItemConsumer<String>() {
-                @Override
-                public void accept(String item) {
-                    string(item);
-                }
-            });
+            array(ids, this::string);
 
             List<Integer> st = new ArrayList<>();
             for (Object o : asList(d.get("carStatus"))) {
                 st.add(toInt(o));
             }
-            array(st, new ItemConsumer<Integer>() {
-                @Override
-                public void accept(Integer item) {
-                    i32(item);
-                }
-            });
+            array(st, this::i32);
         }
 
         public byte[] build() {
@@ -948,12 +928,7 @@ public class MainActivity extends Activity {
         public Map<String, Object> equip() {
             if (byteVal() == 0) return null;
             Map<String, Object> m = new LinkedHashMap<>();
-            ItemSupplier<Integer> intSup = new ItemSupplier<Integer>() {
-                @Override
-                public Integer get() {
-                    return i32();
-                }
-            };
+            ItemSupplier<Integer> intSup = this::i32;
             m.put("hair", array(intSup));
             m.put("face", array(intSup));
             m.put("beard", array(intSup));
@@ -979,42 +954,20 @@ public class MainActivity extends Activity {
         p.put("money", r.i32());
         p.put("coin", r.i32());
         p.put("localID", r.string());
-        p.put("boughtFsos", r.array(new ItemSupplier<Integer>() {
-            @Override
-            public Integer get() {
-                return r.i32();
-            }
+        p.put("boughtFsos", r.array(r::i32));
+
+        p.put("FriendsID", r.array(() -> {
+            r.byteVal();
+            Map<String, Object> fr = new LinkedHashMap<>();
+            fr.put("id", r.string());
+            fr.put("Name", r.string());
+            fr.put("accountID", r.string());
+            return fr;
         }));
 
-        p.put("FriendsID", r.array(new ItemSupplier>() {
-            @Override
-            public Map<String, Object> get() {
-                r.byteVal();
-                Map<String, Object> fr = new LinkedHashMap<>();
-                fr.put("id", r.string());
-                fr.put("Name", r.string());
-                fr.put("accountID", r.string());
-                return fr;
-            }
-        }));
-        ItemSupplier<Float> floatSup = new ItemSupplier<Float>() {
-            @Override
-            public Float get() {
-                return r.f32();
-            }
-        };
-        ItemSupplier<Integer> intSup = new ItemSupplier<Integer>() {
-            @Override
-            public Integer get() {
-                return r.i32();
-            }
-        };
-        ItemSupplier<String> strSup = new ItemSupplier<String>() {
-            @Override
-            public String get() {
-                return r.string();
-            }
-        };
+        ItemSupplier<Float> floatSup = r::f32;
+        ItemSupplier<Integer> intSup = r::i32;
+        ItemSupplier<String> strSup = r::string;
 
         p.put("LevelsDoneTime", r.array(floatSup));
         p.put("floats", r.array(floatSup));
@@ -1029,37 +982,28 @@ public class MainActivity extends Activity {
         if (r.byteVal() == 0) {
             p.put("platesData", null);
         } else {
-            List> allPlates = r.array(new ItemSupplier>() {
-                @Override
-                public Map<String, Object> get() {
+            List allPlates = r.array(() -> {
+                r.byteVal();
+                Map<String, Object> pl = new LinkedHashMap<>();
+                pl.put("plateId", r.i32());
+                pl.put("frontCarId", r.i32());
+                pl.put("rearCarId", r.i32());
+                pl.put("vinyls", r.array(() -> {
                     r.byteVal();
-                    Map<String, Object> pl = new LinkedHashMap<>();
-                    pl.put("plateId", r.i32());
-                    pl.put("frontCarId", r.i32());
-                    pl.put("rearCarId", r.i32());
-                    pl.put("vinyls", r.array(new ItemSupplier>() {
-                        @Override
-                        public Map<String, Object> get() {
-                            r.byteVal();
-                            Map<String, Object> vl = new LinkedHashMap<>();
-                            vl.put("vectors", r.array(new ItemSupplier>() {
-                                @Override
-                                public Map<String, Object> get() {
-                                    Map<String, Object> vc = new LinkedHashMap<>();
-                                    vc.put("x", r.f32());
-                                    vc.put("y", r.f32());
-                                    vc.put("z", r.f32());
-                                    return vc;
-                                }
-                            }));
-                            vl.put("v", r.array(strSup));
-                            vl.put("floats", r.array(floatSup));
-                            vl.put("text", r.string());
-                            return vl;
-                        }
+                    Map<String, Object> vl = new LinkedHashMap<>();
+                    vl.put("vectors", r.array(() -> {
+                        Map<String, Object> vc = new LinkedHashMap<>();
+                        vc.put("x", r.f32());
+                        vc.put("y", r.f32());
+                        vc.put("z", r.f32());
+                        return vc;
                     }));
-                    return pl;
-                }
+                    vl.put("v", r.array(strSup));
+                    vl.put("floats", r.array(floatSup));
+                    vl.put("text", r.string());
+                    return vl;
+                }));
+                return pl;
             });
             Map<String, Object> pd = new LinkedHashMap<>();
             pd.put("allPlates", allPlates);
@@ -1205,23 +1149,13 @@ public class MainActivity extends Activity {
         if (IL.contains(fid)) {
             List<Integer> arr = new ArrayList<>();
             for (Object o : asList(val)) arr.add(toInt(o));
-            w.array(arr, new ItemConsumer<Integer>() {
-                @Override
-                public void accept(Integer item) {
-                    w.i32(item);
-                }
-            });
+            w.array(arr, w::i32);
             return w.build();
         }
         if (FLL.contains(fid)) {
             List<Double> arr = new ArrayList<>();
             for (Object o : asList(val)) arr.add(toDouble(o));
-            w.array(arr, new ItemConsumer<Double>() {
-                @Override
-                public void accept(Double item) {
-                    w.f32(item);
-                }
-            });
+            w.array(arr, w::f32);
             return w.build();
         }
         if (fid == 41 || fid == 42) {
